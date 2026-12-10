@@ -1,0 +1,108 @@
+#include <stdlib.h>
+
+typedef struct {
+    int server;
+    int time;
+} Log;
+
+typedef struct {
+    int time;
+    int index;
+} Query;
+
+int compareLogs(const void *a, const void *b)
+{
+    Log *x = (Log *)a;
+    Log *y = (Log *)b;
+
+    if (x->time < y->time) return -1;
+    if (x->time > y->time) return 1;
+    return 0;
+}
+
+int compareQueries(const void *a, const void *b)
+{
+    Query *x = (Query *)a;
+    Query *y = (Query *)b;
+
+    if (x->time < y->time) return -1;
+    if (x->time > y->time) return 1;
+    return 0;
+}
+
+int* countServers(int n, int** logs, int logsSize,
+                  int* logsColSize, int x,
+                  int* queries, int queriesSize,
+                  int* returnSize)
+{
+    *returnSize = queriesSize;
+
+    int *answer = malloc(queriesSize * sizeof(int));
+
+    Log *logArray = malloc(logsSize * sizeof(Log));
+    Query *queryArray = malloc(queriesSize * sizeof(Query));
+
+    int *freq = calloc(n + 1, sizeof(int));
+
+    // Copy logs into a structure
+    for (int i = 0; i < logsSize; i++)
+    {
+        logArray[i].server = logs[i][0];
+        logArray[i].time = logs[i][1];
+    }
+
+    // Store queries with their original indices
+    for (int i = 0; i < queriesSize; i++)
+    {
+        queryArray[i].time = queries[i];
+        queryArray[i].index = i;
+    }
+
+    // Sort logs and queries by time
+    qsort(logArray, logsSize, sizeof(Log), compareLogs);
+    qsort(queryArray, queriesSize, sizeof(Query), compareQueries);
+
+    int left = 0;
+    int right = 0;
+    int activeServers = 0;
+
+    for (int i = 0; i < queriesSize; i++)
+    {
+        int q = queryArray[i].time;
+        int start = q - x;
+
+        // Add logs with time <= query time
+        while (right < logsSize && logArray[right].time <= q)
+        {
+            int server = logArray[right].server;
+
+            if (freq[server] == 0)
+                activeServers++;
+
+            freq[server]++;
+            right++;
+        }
+
+        // Remove logs earlier than the interval start
+        while (left < right && logArray[left].time < start)
+        {
+            int server = logArray[left].server;
+
+            freq[server]--;
+
+            if (freq[server] == 0)
+                activeServers--;
+
+            left++;
+        }
+
+        // Servers with no requests in this interval
+        answer[queryArray[i].index] = n - activeServers;
+    }
+
+    free(logArray);
+    free(queryArray);
+    free(freq);
+
+    return answer;
+}
